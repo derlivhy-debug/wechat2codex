@@ -1,0 +1,11 @@
+# Preferred backend for Chinese-first intent understanding.
+torch==2.3.0
+torchaudio==2.3.0
+modelscope
+huggingface
+huggingface_hub
+funasr>=1.1.3
+numpy<=1.26.4
+
+# Optional fallback backend.
+faster-whisper

@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wechat2Codex 控制台</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/admin.css" />
+  </head>
+  <body>
+    <div class="grain"></div>
+    <main class="shell">
+      <header class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Wechat2Codex</p>
+          <h1>一个控制台，打通 Codex / Claude 与手机端。</h1>
+          <p class="hero-text">
+            连接飞书和微信，让本机 Agent 真正参与日常协作。
+          </p>
+          <div class="hero-tags">
+            <span>Feishu + WeChat</span>
+            <span>Codex + Claude</span>
+            <span>Voice to Context</span>
+          </div>
+        </div>
+        <aside class="hero-side">
+          <div class="signal-card">
+            <p class="signal-label">桥接状态</p>
+            <p class="signal-phase" id="bridge-phase">加载中</p>
+            <p class="signal-message" id="bridge-message">正在读取运行状态...</p>
+            <div class="channel-stack" id="bridge-channels"></div>
+          </div>
+          <button class="primary-action" id="save-button" type="button">保存全部配置</button>
+          <p class="save-hint" id="dirty-hint">当前配置已和磁盘同步</p>
+          <button class="ghost-action hero-restart" id="restart-button-always" type="button">一键重启服务</button>
+        </aside>
+      </header>
+
+      <section class="summary-grid">
+        <article class="summary-card">
+          <p class="panel-kicker">Runtime</p>
+          <h2>服务信息</h2>
+          <dl class="stacked-stats">
+            <div>
+              <dt>监听端口</dt>
+              <dd id="runtime-port">-</dd>
+            </div>
+            <div>
+              <dt>默认项目</dt>
+              <dd id="runtime-default-project">-</dd>
+            </div>
+            <div>
+              <dt>已加载项目</dt>
+              <dd id="loaded-project-keys">-</dd>
+            </div>
+            <div>
+              <dt>最后保存</dt>
+              <dd id="last-saved-at">尚未保存</dd>
+            </div>
+          </dl>
+        </article>
+
+        <article class="summary-card">
+          <p class="panel-kicker">Auth</p>
+          <h2>Codex 登录态</h2>
+          <p class="auth-status" id="codex-auth-status">-</p>
+          <p class="status-meta" id="codex-auth-detail">-</p>
+          <dl class="stacked-stats">
+            <div>
+              <dt>.env</dt>
+              <dd id="env-path">-</dd>
+            </div>
+            <div>
+              <dt>projects.json</dt>
+              <dd id="projects-path">-</dd>
+            </div>
+          </dl>
+        </article>
+
+        <article class="summary-card accent-card">
+          <p class="panel-kicker">Storage</p>
+          <h2>会话与缓存</h2>
+          <dl class="inline-stats">
+            <div>
+              <dt>任务</dt>
+              <dd id="storage-tasks">0</dd>
+            </div>
+            <div>
+              <dt>会话</dt>
+              <dd id="storage-conversations">0</dd>
+            </div>
+            <div>
+              <dt>路由</dt>
+              <dd id="storage-routes">0</dd>
+            </div>
+            <div>
+              <dt>Provider 绑定</dt>
+              <dd id="storage-provider-sessions">0</dd>
+            </div>
+            <div>
+              <dt>附件</dt>
+              <dd id="storage-attachments">0</dd>
+            </div>
+          </dl>
+        </article>
+      </section>
+
+      <section class="alert-zone">
+        <div class="restart-banner hidden" id="restart-banner">
+          <div>
+            <p class="banner-title">有些新配置已经保存，但当前进程还没切到新版本。</p>
+            <p class="banner-text">涉及端口、渠道启停、Token 或连接地址的改动，需要重启服务后才能完全生效。</p>
+          </div>
+          <div class="restart-banner-side">
+            <ul id="restart-reasons"></ul>
+            <button class="ghost-action" id="restart-button" type="button">一键重启服务</button>
+          </div>
+        </div>
+        <div class="flash hidden" id="flash"></div>
+      </section>
+
+      <section class="workspace">
+        <form id="settings-form" class="settings-grid">
+          <section class="editor-card">
+            <div class="card-head">
+              <p class="panel-kicker">Service</p>
+              <h2>服务与存储</h2>
+            </div>
+
+            <div class="field-grid two-col">
+              <label class="field">
+                <span>监听端口</span>
+                <input data-path="service.port" type="number" min="1" />
+              </label>
+              <label class="field">
+                <span>日志级别</span>
+                <select data-path="service.logLevel">
+                  <option value="trace">trace</option>
+                  <option value="debug">debug</option>
+                  <option value="info">info</option>
+                  <option value="warn">warn</option>
+                  <option value="error">error</option>
+                  <option value="fatal">fatal</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>并发任务上限</span>
+                <input data-path="service.maxConcurrentTasks" type="number" min="1" />
+              </label>
+              <label class="field">
+                <span>单条消息长度上限</span>
+                <input data-path="service.maxMessageChars" type="number" min="1" />
+              </label>
+              <label class="field full-width">
+                <span>数据目录</span>
+                <input data-path="service.dataDir" type="text" />
+              </label>
+              <label class="toggle-field">
+                <input data-path="service.deleteAudioAfterTranscription" type="checkbox" />
+                <span>飞书语音转写成功后自动删除原始音频</span>
+              </label>
+              <label class="field">
+                <span>事件去重保留天数</span>
+                <input data-path="service.retainProcessedEventDays" type="number" min="0" />
+              </label>
+              <div class="service-inline-card full-width">
+                <div class="service-inline-copy">
+                  <p class="panel-kicker">Autostart</p>
+                  <h3>开机自启动</h3>
+                  <p class="status-meta" id="autostart-status">检测中</p>
+                  <p class="status-meta" id="autostart-path">-</p>
+                </div>
+                <div class="service-inline-actions">
+                  <button class="ghost-action" id="autostart-install-button" type="button">安装开机自启动</button>
+                  <button class="ghost-action" id="autostart-uninstall-button" type="button">取消开机自启动</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="editor-card">
+            <div class="card-head">
+              <p class="panel-kicker">Feishu</p>
+              <h2>飞书渠道</h2>
+            </div>
+
+            <div class="field-grid two-col">
+              <label class="toggle-field">
+                <input data-path="channels.feishu.enabled" type="checkbox" />
+                <span>启用飞书渠道</span>
+              </label>
+              <label class="field">
+                <span>接入模式</span>
+                <select data-path="channels.feishu.mode" id="feishu-mode">
+                  <option value="ws">ws</option>
+                  <option value="webhook">webhook</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>App ID</span>
+                <input data-path="channels.feishu.appId" type="text" />
+              </label>
+              <label class="field">
+                <span>App Secret</span>
+                <input data-path="channels.feishu.appSecret" type="password" />
+              </label>
+              <label class="field webhook-only">
+                <span>Verification Token</span>
+                <input data-path="channels.feishu.verificationToken" type="text" />
+              </label>
+              <label class="field webhook-only">
+                <span>Encrypt Key</span>
+                <input data-path="channels.feishu.encryptKey" type="password" />
+              </label>
+              <label class="field">
+                <span>机器人 Open ID</span>
+                <input data-path="channels.feishu.botOpenId" type="text" />
+              </label>
+              <label class="toggle-field">
+                <input data-path="channels.feishu.groupRequireMention" type="checkbox" />
+                <span>群聊默认要求 @ 机器人</span>
+              </label>
+              <label class="toggle-field">
+                <input data-path="channels.feishu.replyInThread" type="checkbox" />
+                <span>回复时写回原线程</span>
+              </label>
+              <label class="toggle-field">
+                <input data-path="channels.feishu.attachmentsEnabled" type="checkbox" />
+                <span>允许飞书文件附件落盘</span>
+              </label>
+              <label class="toggle-field">
+                <input data-path="channels.feishu.voiceInputEnabled" type="checkbox" />
+                <span>启用飞书语音输入</span>
+              </label>
+              <label class="field">
+                <span>飞书语音转写命令</span>
+                <input data-path="channels.feishu.voiceTranscriptionCommand" type="text" placeholder="python E:\Wechat2Codex\scripts\transcribe_feishu_audio.py {input}" />
+              </label>
+              <label class="field full-width">
+                <span>收到任务后的回执模板</span>
+                <input data-path="channels.feishu.ackTemplate" type="text" />
+              </label>
+              <label class="field full-width">
+                <span>处理中进度模板</span>
+                <input data-path="channels.feishu.progressTemplate" type="text" />
+              </label>
+              <label class="field">
+                <span>进度更新间隔（秒）</span>
+                <input data-path="channels.feishu.progressIntervalSeconds" type="number" min="0" />
+              </label>
+              <label class="field full-width">
+                <span>允许的 Chat ID</span>
+                <textarea data-path="channels.feishu.allowedChatIds" rows="3" placeholder="多个值可用英文逗号或换行分隔"></textarea>
+              </label>
+              <label class="field full-width">
+                <span>允许的 Open ID</span>
+                <textarea data-path="channels.feishu.allowedOpenIds" rows="3" placeholder="多个值可用英文逗号或换行分隔"></textarea>
+              </label>
+            </div>
+          </section>
+
+          <section class="editor-card">
+            <div class="card-head">
+              <p class="panel-kicker">WeChat</p>
+              <h2>微信渠道</h2>
+            </div>
+
+            <div class="field-grid two-col">
+              <label class="toggle-field">
+                <input data-path="channels.wechat.enabled" type="checkbox" />
+                <span>启用微信渠道</span>
+              </label>
+              <label class="field">
+                <span>iLink Bot Token</span>
+                <input data-path="channels.wechat.botToken" type="password" />
+              </label>
+              <label class="field">
+                <span>Base URL</span>
+                <input data-path="channels.wechat.baseUrl" type="text" />
+              </label>
+              <label class="field">
+                <span>CDN Base URL</span>
+                <input data-path="channels.wechat.cdnBaseUrl" type="text" />
+              </label>
+              <label class="field">
+                <span>固定 UIN（可留空）</span>
+                <input data-path="channels.wechat.wechatUin" type="text" />
+              </label>
+              <label class="toggle-field">
+                <input data-path="channels.wechat.attachmentsEnabled" type="checkbox" />
+                <span>启用微信附件落盘</span>
+              </label>
+              <label class="toggle-field">
+                <input data-path="channels.wechat.voiceInputEnabled" type="checkbox" />
+                <span>启用微信语音转写文本输入</span>
+              </label>
+              <label class="toggle-field">
+                <input data-path="channels.wechat.replyMediaEnabled" type="checkbox" />
+                <span>预留媒体回传能力</span>
+              </label>
+              <section class="wechat-login-panel full-width">
+                <div class="wechat-login-copy">
+                  <span class="panel-kicker">Login</span>
+                  <h3>微信扫码登录</h3>
+                  <p class="panel-note">
+                    点一下就能直接显示二维码。扫码并确认后，控制台会自动回填 `Bot Token`、`Base URL` 和 `CDN Base URL`。
+                  </p>
+                </div>
+                <div class="wechat-login-actions">
+                  <button class="ghost-action" id="wechat-login-button" type="button">获取微信二维码</button>
+                  <button class="ghost-action hidden" id="wechat-apply-login-button" type="button">回填登录结果</button>
+                  <p class="wechat-login-hint" id="wechat-login-hint">二维码有效期大约几分钟，过期后重新获取即可。</p>
+                </div>
+                <div class="wechat-login-body hidden" id="wechat-login-body">
+                  <div class="wechat-qr-frame">
+                    <img id="wechat-qr-image" alt="微信登录二维码" />
+                  </div>
+                  <div class="wechat-qr-meta">
+                    <p class="wechat-qr-status" id="wechat-qr-status">待获取</p>
+                    <p class="wechat-qr-detail" id="wechat-qr-detail">获取后会自动轮询状态，你只需要用微信扫码并确认。</p>
+                    <dl class="wechat-qr-values">
+                      <div>
+                        <dt>状态</dt>
+                        <dd id="wechat-qr-state-value">未开始</dd>
+                      </div>
+                      <div>
+                        <dt>Base URL</dt>
+                        <dd id="wechat-qr-base-value">-</dd>
+                      </div>
+                      <div>
+                        <dt>CDN Base URL</dt>
+                        <dd id="wechat-qr-cdn-value">-</dd>
+                      </div>
+                      <div>
+                        <dt>iLink Bot ID</dt>
+                        <dd id="wechat-qr-bot-id">-</dd>
+                      </div>
+                      <div>
+                        <dt>iLink User ID</dt>
+                        <dd id="wechat-qr-user-id">-</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </div>
+              </section>
+              <label class="field full-width">
+                <span>收到任务后的回执模板</span>
+                <input data-path="channels.wechat.ackTemplate" type="text" />
+              </label>
+              <label class="field full-width">
+                <span>处理中进度模板</span>
+                <input data-path="channels.wechat.progressTemplate" type="text" />
+              </label>
+              <label class="field">
+                <span>杩涘害鏇存柊闂撮殧锛堢锛?/span>
+                <input data-path="channels.wechat.progressIntervalSeconds" type="number" min="0" />
+              </label>
+              <label class="field full-width">
+                <span>允许的微信用户 ID</span>
+                <textarea data-path="channels.wechat.allowedUserIds" rows="3" placeholder="多个值可用英文逗号或换行分隔"></textarea>
+              </label>
+            </div>
+          </section>
+
+          <section class="editor-card">
+            <div class="card-head">
+              <p class="panel-kicker">Providers</p>
+              <h2>执行引擎</h2>
+            </div>
+
+            <div class="field-grid two-col">
+              <label class="field">
+                <span>默认 Provider</span>
+                <select data-path="providers.defaultProvider">
+                  <option value="codex">codex</option>
+                  <option value="claude">claude</option>
+                </select>
+              </label>
+              <div class="field ghost-field">
+                <span>说明</span>
+                <p>同一个机器人可在聊天里用 `/provider codex` 或 `/provider claude` 即时切换。</p>
+              </div>
+            </div>
+
+            <div class="provider-grid">
+              <article class="sub-card">
+                <div class="sub-head">
+                  <p class="panel-kicker">Codex</p>
+                  <h3>本机 Codex / API</h3>
+                </div>
+                <div class="field-grid two-col">
+                  <label class="field">
+                    <span>API Key</span>
+                    <input data-path="providers.codex.apiKey" type="password" />
+                  </label>
+                  <label class="field">
+                    <span>Base URL</span>
+                    <input data-path="providers.codex.baseUrl" type="text" />
+                  </label>
+                  <label class="field full-width">
+                    <span>模型名</span>
+                    <input data-path="providers.codex.model" type="text" placeholder="例如 gpt-5.3-codex" />
+                  </label>
+                  <label class="field">
+                    <span>默认沙箱</span>
+                    <select data-path="providers.codex.sandboxMode">
+                      <option value="read-only">read-only</option>
+                      <option value="workspace-write">workspace-write</option>
+                      <option value="danger-full-access">danger-full-access</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>审批策略</span>
+                    <select data-path="providers.codex.approvalPolicy">
+                      <option value="never">never</option>
+                      <option value="on-request">on-request</option>
+                      <option value="on-failure">on-failure</option>
+                      <option value="untrusted">untrusted</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>推理强度</span>
+                    <select data-path="providers.codex.reasoningEffort">
+                      <option value="minimal">minimal</option>
+                      <option value="low">low</option>
+                      <option value="medium">medium</option>
+                      <option value="high">high</option>
+                      <option value="xhigh">xhigh</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>联网检索</span>
+                    <select data-path="providers.codex.webSearchMode">
+                      <option value="disabled">disabled</option>
+                      <option value="cached">cached</option>
+                      <option value="live">live</option>
+                    </select>
+                  </label>
+                  <label class="toggle-field">
+                    <input data-path="providers.codex.networkAccessEnabled" type="checkbox" />
+                    <span>允许网络访问</span>
+                  </label>
+                  <label class="field">
+                    <span>丢失会话时</span>
+                    <select data-path="providers.codex.resumeMissingThreadMode">
+                      <option value="restart">restart</option>
+                      <option value="fail">fail</option>
+                    </select>
+                  </label>
+                </div>
+              </article>
+
+              <article class="sub-card">
+                <div class="sub-head">
+                  <p class="panel-kicker">Claude</p>
+                  <h3>本机 Claude CLI</h3>
+                </div>
+                <div class="field-grid two-col">
+                  <label class="toggle-field">
+                    <input data-path="providers.claude.enabled" type="checkbox" />
+                    <span>启用 Claude Provider</span>
+                  </label>
+                  <label class="field">
+                    <span>CLI 命令</span>
+                    <input data-path="providers.claude.command" type="text" />
+                  </label>
+                  <label class="field">
+                    <span>模型名</span>
+                    <input data-path="providers.claude.model" type="text" />
+                  </label>
+                  <label class="field">
+                    <span>Effort</span>
+                    <select data-path="providers.claude.effort">
+                      <option value="low">low</option>
+                      <option value="medium">medium</option>
+                      <option value="high">high</option>
+                      <option value="max">max</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Permission Mode</span>
+                    <select data-path="providers.claude.permissionMode">
+                      <option value="default">default</option>
+                      <option value="bypassPermissions">bypassPermissions</option>
+                      <option value="plan">plan</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>最大 turns</span>
+                    <input data-path="providers.claude.maxTurns" type="number" min="1" />
+                  </label>
+                  <label class="field full-width">
+                    <span>附加系统提示</span>
+                    <textarea data-path="providers.claude.appendSystemPrompt" rows="4"></textarea>
+                  </label>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <section class="editor-card full-span">
+            <div class="card-head split-head">
+              <div>
+                <p class="panel-kicker">Projects</p>
+                <h2>项目路由</h2>
+              </div>
+              <button class="ghost-action" id="add-project" type="button">新增项目</button>
+            </div>
+
+            <div class="field-grid">
+              <label class="field full-width">
+                <span>默认项目</span>
+                <select id="default-project-select"></select>
+              </label>
+            </div>
+
+            <div class="project-list" id="project-list"></div>
+          </section>
+        </form>
+      </section>
+
+      <section class="storage-grid">
+        <section class="editor-card">
+          <div class="card-head split-head">
+            <div>
+              <p class="panel-kicker">Cleanup</p>
+              <h2>历史与缓存</h2>
+            </div>
+            <div class="button-row">
+              <button class="ghost-action danger" id="purge-attachments-button" type="button">清理附件缓存</button>
+              <button class="ghost-action danger" id="purge-all-button" type="button">删除全部历史</button>
+            </div>
+          </div>
+          <p class="panel-note">
+            删除会话或全部历史时，会同时清掉本地文字记录和 Provider 会话绑定，避免模型继续沿用旧上下文。
+          </p>
+          <div class="conversation-list" id="conversation-list"></div>
+        </section>
+
+        <section class="editor-card">
+          <div class="card-head">
+            <p class="panel-kicker">Routes</p>
+            <h2>最近路由</h2>
+          </div>
+          <div class="timeline-list" id="route-list"></div>
+        </section>
+      </section>
+
+      <section class="activity-grid">
+        <section class="timeline-card">
+          <div class="card-head">
+            <p class="panel-kicker">Tasks</p>
+            <h2>最近任务</h2>
+          </div>
+          <div class="timeline-list" id="task-list"></div>
+        </section>
+
+        <section class="timeline-card">
+          <div class="card-head">
+            <p class="panel-kicker">Conversations</p>
+            <h2>最近会话</h2>
+          </div>
+          <div class="timeline-list" id="recent-conversation-list"></div>
+        </section>
+      </section>
+    </main>
+
+    <script src="/admin.js" defer></script>
+  </body>
+</html>

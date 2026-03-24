@@ -1,0 +1,46 @@
+{
+  "name": "wechat2codex",
+  "version": "0.1.0",
+  "description": "Production-oriented Feishu + WeChat bridge for Codex and Claude project conversations.",
+  "private": true,
+  "main": "dist/src/index.js",
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/index.js",
+    "check": "tsc --noEmit -p tsconfig.json",
+    "test": "node --import tsx --test tests/**/*.test.ts",
+    "test:watch": "node --watch --import tsx --test tests/**/*.test.ts"
+  },
+  "keywords": [
+    "feishu",
+    "wechat",
+    "codex",
+    "claude",
+    "openai",
+    "bot",
+    "typescript"
+  ],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "@larksuiteoapi/node-sdk": "^1.59.0",
+    "@openai/codex-sdk": "^0.116.0",
+    "better-sqlite3": "^12.8.0",
+    "dotenv": "^17.3.1",
+    "pino": "^10.3.1",
+    "qrcode": "^1.5.4",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^24.6.0",
+    "@types/qrcode": "^1.5.6",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}

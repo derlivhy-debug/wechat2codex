@@ -1,0 +1,13 @@
+{
+  "defaultProject": "sample",
+  "projects": [
+    {
+      "key": "sample",
+      "label": "Sample Project",
+      "path": "C:\\path\\to\\your\\project",
+      "sandboxMode": "workspace-write",
+      "skipGitRepoCheck": false,
+      "additionalDirectories": []
+    }
+  ]
+}
